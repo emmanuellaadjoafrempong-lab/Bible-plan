@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lampstand — Daily Reading Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#12142A;
+    --bg-soft:#191C36;
+    --card:#1E2142;
+    --card-border:#2E3157;
+    --paper:#EDE6D3;
+    --ink:#E9E5D8;
+    --muted:#9694B0;
+    --gold:#E3B23C;
+    --gold-dim:#5B4A22;
+    --gold-soft:rgba(227,178,60,0.14);
+    --sage:#8FB48A;
+    --sage-dim:#2C3A2C;
+    --seal:#C06B4F;
+    --radius:18px;
+    --radius-sm:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(227,178,60,0.10), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 0%, rgba(143,180,138,0.06), transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:'Lora',serif;
+    min-height:100vh;
+    padding:32px 16px 64px;
+  }
+  .app{max-width:640px;margin:0 auto;}
+
+  /* ---------- Header ---------- */
+  .app-header{display:flex;align-items:center;gap:14px;margin-bottom:28px;}
+  .lamp-mark{flex:none;width:40px;height:40px;}
+  .app-title{font-family:'Cormorant Garamond',serif;font-weight:700;font-size:28px;letter-spacing:0.02em;color:var(--paper);line-height:1;}
+  .app-sub{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-top:4px;}
+
+  /* ---------- Cards ---------- */
+  .card{
+    background:var(--card);
+    border:1px solid var(--card-border);
+    border-radius:var(--radius);
+    padding:24px;
+    margin-bottom:18px;
+    box-shadow:0 1px 0 rgba(255,255,255,0.03) inset, 0 12px 30px -18px rgba(0,0,0,0.6);
+  }
+  .card + .card{margin-top:0;}
+
+  /* ---------- Hero / Today card ---------- */
+  .hero{position:relative;overflow:hidden;}
+  .hero::before{
+    content:"";position:absolute;top:-60%;right:-20%;width:280px;height:280px;
+    background:radial-gradient(circle, rgba(227,178,60,0.18), transparent 70%);
+    pointer-events:none;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;
+    color:var(--gold);margin-bottom:10px;display:flex;align-items:center;gap:8px;
+  }
+  .hero-date{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:22px;color:var(--muted);margin-bottom:2px;}
+  .hero-reading{font-family:'Cormorant Garamond',serif;font-weight:700;font-size:38px;line-height:1.15;color:var(--paper);margin:6px 0 4px;}
+  .hero-chapters{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);letter-spacing:0.04em;}
+  .hero-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+  .nav-btn{
+    background:none;border:1px solid var(--card-border);color:var(--muted);
+    width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:14px;
+    display:flex;align-items:center;justify-content:center;transition:all .15s ease;
+  }
+  .nav-btn:hover{border-color:var(--gold);color:var(--gold);}
+  .nav-btn:disabled{opacity:0.3;cursor:default;}
+  .nav-btn:disabled:hover{border-color:var(--card-border);color:var(--muted);}
+
+  .mark-row{margin-top:20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .mark-btn{
+    font-family:'Lora',serif;font-size:15px;font-weight:600;letter-spacing:0.01em;
+    padding:12px 22px;border-radius:999px;border:1px solid var(--gold);
+    background:var(--gold);color:#20180A;cursor:pointer;transition:all .15s ease;
+  }
+  .mark-btn:hover{background:#EFC257;}
+  .mark-btn.done{background:var(--sage-dim);border-color:var(--sage);color:var(--sage);}
+  .mark-btn.done:hover{background:#324232;}
+  .today-pill{
+    font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);
+    border:1px dashed var(--card-border);padding:6px 10px;border-radius:999px;
+  }
+
+  /* ---------- Lamp streak ---------- */
+  .streak-strip{display:flex;align-items:center;gap:16px;margin-top:22px;padding-top:18px;border-top:1px solid var(--card-border);}
+  .streak-lamps{display:flex;gap:6px;flex:1;flex-wrap:wrap;}
+  .streak-figures{display:flex;gap:18px;font-family:'JetBrains Mono',monospace;}
+  .streak-figure{text-align:right;}
+  .streak-figure .num{font-size:20px;color:var(--paper);font-weight:600;}
+  .streak-figure .lbl{font-size:10px;color:var(--muted);letter-spacing:0.08em;text-transform:uppercase;}
+
+  /* ---------- Section titles ---------- */
+  .section-title{
+    font-family:'Cormorant Garamond',serif;font-weight:600;font-size:20px;color:var(--paper);
+    margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;
+  }
+  .section-title small{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);font-weight:400;letter-spacing:0.06em;}
+
+  /* ---------- Reminder card ---------- */
+  .reminder-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px;}
+  .switch{position:relative;width:44px;height:24px;flex:none;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider{position:absolute;inset:0;background:#33365C;border-radius:999px;cursor:pointer;transition:.15s;}
+  .slider::before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#c9c6d8;border-radius:50%;transition:.15s;}
+  input:checked + .slider{background:var(--gold-dim);}
+  input:checked + .slider::before{transform:translateX(20px);background:var(--gold);}
+  .field-label{font-size:14px;color:var(--ink);}
+  .field-desc{font-size:12px;color:var(--muted);margin-top:2px;}
+  .time-row{display:flex;align-items:center;gap:12px;margin-top:14px;}
+  input[type="time"]{
+    font-family:'JetBrains Mono',monospace;background:var(--bg-soft);border:1px solid var(--card-border);
+    color:var(--paper);padding:8px 10px;border-radius:var(--radius-sm);font-size:14px;
+  }
+  .ghost-btn{
+    font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.04em;
+    background:none;border:1px solid var(--card-border);color:var(--muted);
+    padding:8px 12px;border-radius:var(--radius-sm);cursor:pointer;transition:all .15s ease;
+  }
+  .ghost-btn:hover{border-color:var(--gold);color:var(--gold);}
+  .status-note{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.5;}
+  .status-note.warn{color:var(--seal);}
+  .status-note.ok{color:var(--sage);}
+
+  /* ---------- Progress ---------- */
+  .track-progress{margin-bottom:14px;}
+  .track-progress:last-child{margin-bottom:0;}
+  .track-progress-head{display:flex;justify-content:space-between;font-size:13px;color:var(--ink);margin-bottom:6px;}
+  .track-progress-head .pct{font-family:'JetBrains Mono',monospace;color:var(--muted);font-size:12px;}
+  .bar-track{height:8px;background:var(--bg-soft);border-radius:999px;overflow:hidden;}
+  .bar-fill{height:100%;background:linear-gradient(90deg, var(--gold-dim), var(--gold));border-radius:999px;transition:width .3s ease;}
+
+  /* ---------- Week list ---------- */
+  .day-list{display:flex;flex-direction:column;gap:8px;}
+  .day-row{
+    display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--radius-sm);
+    border:1px solid var(--card-border);background:var(--bg-soft);
+  }
+  .day-row.is-today{border-color:var(--gold);}
+  .day-check{
+    flex:none;width:22px;height:22px;border-radius:6px;border:1px solid var(--card-border);
+    background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--sage);
+  }
+  .day-check.checked{background:var(--sage-dim);border-color:var(--sage);}
+  .day-info{flex:1;min-width:0;}
+  .day-date{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);}
+  .day-reading{font-size:14px;color:var(--ink);}
+
+  /* ---------- Deep study card ---------- */
+  .deep-theme{font-family:'Cormorant Garamond',serif;font-weight:700;font-size:24px;color:var(--gold);margin-bottom:6px;}
+  .deep-range{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);margin-bottom:14px;}
+  .deep-focus{font-size:14px;line-height:1.6;color:var(--ink);margin-bottom:14px;}
+  .deep-resource{font-size:13px;color:var(--muted);border-top:1px solid var(--card-border);padding-top:12px;}
+  .deep-resource b{color:var(--paper);font-weight:600;}
+
+  .footer-note{text-align:center;font-size:11px;color:var(--muted);margin-top:24px;line-height:1.6;}
+
+  @media (max-width:420px){
+    .hero-reading{font-size:30px;}
+    .streak-strip{flex-direction:column;align-items:flex-start;gap:12px;}
+    .streak-figures{align-self:flex-end;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script>
+const PLAN = {"plan90": [{"day": 1, "chapters": 11, "reading": "Genesis 1-11"}, {"day": 2, "chapters": 12, "reading": "Genesis 12-23"}, {"day": 3, "chapters": 11, "reading": "Genesis 24-34"}, {"day": 4, "chapters": 12, "reading": "Genesis 35-46"}, {"day": 5, "chapters": 11, "reading": "Genesis 47-50; Exodus 1-7"}, {"day": 6, "chapters": 12, "reading": "Exodus 8-19"}, {"day": 7, "chapters": 11, "reading": "Exodus 20-30"}, {"day": 8, "chapters": 12, "reading": "Exodus 31-40; Leviticus 1-2"}, {"day": 9, "chapters": 11, "reading": "Leviticus 3-13"}, {"day": 10, "chapters": 12, "reading": "Leviticus 14-25"}, {"day": 11, "chapters": 11, "reading": "Leviticus 26-27; Numbers 1-9"}, {"day": 12, "chapters": 12, "reading": "Numbers 10-21"}, {"day": 13, "chapters": 12, "reading": "Numbers 22-33"}, {"day": 14, "chapters": 11, "reading": "Numbers 34-36; Deuteronomy 1-8"}, {"day": 15, "chapters": 12, "reading": "Deuteronomy 9-20"}, {"day": 16, "chapters": 11, "reading": "Deuteronomy 21-31"}, {"day": 17, "chapters": 12, "reading": "Deuteronomy 32-34; Joshua 1-9"}, {"day": 18, "chapters": 11, "reading": "Joshua 10-20"}, {"day": 19, "chapters": 12, "reading": "Joshua 21-24; Judges 1-8"}, {"day": 20, "chapters": 11, "reading": "Judges 9-19"}, {"day": 21, "chapters": 12, "reading": "Judges 20-21; Ruth 1-4; 1 Samuel 1-6"}, {"day": 22, "chapters": 11, "reading": "1 Samuel 7-17"}, {"day": 23, "chapters": 12, "reading": "1 Samuel 18-29"}, {"day": 24, "chapters": 12, "reading": "1 Samuel 30-31; 2 Samuel 1-10"}, {"day": 25, "chapters": 11, "reading": "2 Samuel 11-21"}, {"day": 26, "chapters": 12, "reading": "2 Samuel 22-24; 1 Kings 1-9"}, {"day": 27, "chapters": 11, "reading": "1 Kings 10-20"}, {"day": 28, "chapters": 12, "reading": "1 Kings 21-22; 2 Kings 1-10"}, {"day": 29, "chapters": 11, "reading": "2 Kings 11-21"}, {"day": 30, "chapters": 12, "reading": "2 Kings 22-25; 1 Chronicles 1-8"}, {"day": 31, "chapters": 11, "reading": "1 Chronicles 9-19"}, {"day": 32, "chapters": 12, "reading": "1 Chronicles 20-29; 2 Chronicles 1-2"}, {"day": 33, "chapters": 11, "reading": "2 Chronicles 3-13"}, {"day": 34, "chapters": 12, "reading": "2 Chronicles 14-25"}, {"day": 35, "chapters": 12, "reading": "2 Chronicles 26-36; Ezra 1"}, {"day": 36, "chapters": 11, "reading": "Ezra 2-10; Nehemiah 1-2"}, {"day": 37, "chapters": 12, "reading": "Nehemiah 3-13; Esther 1"}, {"day": 38, "chapters": 11, "reading": "Esther 2-10; Job 1-2"}, {"day": 39, "chapters": 12, "reading": "Job 3-14"}, {"day": 40, "chapters": 11, "reading": "Job 15-25"}, {"day": 41, "chapters": 12, "reading": "Job 26-37"}, {"day": 42, "chapters": 11, "reading": "Job 38-42; Proverbs 1-6"}, {"day": 43, "chapters": 12, "reading": "Proverbs 7-18"}, {"day": 44, "chapters": 11, "reading": "Proverbs 19-29"}, {"day": 45, "chapters": 12, "reading": "Proverbs 30-31; Ecclesiastes 1-10"}, {"day": 46, "chapters": 12, "reading": "Ecclesiastes 11-12; Song of Solomon 1-8; Isaiah 1-2"}, {"day": 47, "chapters": 11, "reading": "Isaiah 3-13"}, {"day": 48, "chapters": 12, "reading": "Isaiah 14-25"}, {"day": 49, "chapters": 11, "reading": "Isaiah 26-36"}, {"day": 50, "chapters": 12, "reading": "Isaiah 37-48"}, {"day": 51, "chapters": 11, "reading": "Isaiah 49-59"}, {"day": 52, "chapters": 12, "reading": "Isaiah 60-66; Jeremiah 1-5"}, {"day": 53, "chapters": 11, "reading": "Jeremiah 6-16"}, {"day": 54, "chapters": 12, "reading": "Jeremiah 17-28"}, {"day": 55, "chapters": 11, "reading": "Jeremiah 29-39"}, {"day": 56, "chapters": 12, "reading": "Jeremiah 40-51"}, {"day": 57, "chapters": 12, "reading": "Jeremiah 52; Lamentations 1-5; Ezekiel 1-6"}, {"day": 58, "chapters": 11, "reading": "Ezekiel 7-17"}, {"day": 59, "chapters": 12, "reading": "Ezekiel 18-29"}, {"day": 60, "chapters": 11, "reading": "Ezekiel 30-40"}, {"day": 61, "chapters": 12, "reading": "Ezekiel 41-48; Daniel 1-4"}, {"day": 62, "chapters": 11, "reading": "Daniel 5-12; Hosea 1-3"}, {"day": 63, "chapters": 12, "reading": "Hosea 4-14; Joel 1"}, {"day": 64, "chapters": 11, "reading": "Joel 2-3; Amos 1-9"}, {"day": 65, "chapters": 12, "reading": "Obadiah 1; Jonah 1-4; Micah 1-7"}, {"day": 66, "chapters": 11, "reading": "Nahum 1-3; Habakkuk 1-3; Zephaniah 1-3; Haggai 1-2"}, {"day": 67, "chapters": 12, "reading": "Zechariah 1-12"}, {"day": 68, "chapters": 12, "reading": "Zechariah 13-14; Malachi 1-4; Matthew 1-6"}, {"day": 69, "chapters": 11, "reading": "Matthew 7-17"}, {"day": 70, "chapters": 12, "reading": "Matthew 18-28; Mark 1"}, {"day": 71, "chapters": 11, "reading": "Mark 2-12"}, {"day": 72, "chapters": 12, "reading": "Mark 13-16; Luke 1-8"}, {"day": 73, "chapters": 11, "reading": "Luke 9-19"}, {"day": 74, "chapters": 12, "reading": "Luke 20-24; John 1-7"}, {"day": 75, "chapters": 11, "reading": "John 8-18"}, {"day": 76, "chapters": 12, "reading": "John 19-21; Acts 1-9"}, {"day": 77, "chapters": 11, "reading": "Acts 10-20"}, {"day": 78, "chapters": 12, "reading": "Acts 21-28; Romans 1-4"}, {"day": 79, "chapters": 12, "reading": "Romans 5-16"}, {"day": 80, "chapters": 11, "reading": "1 Corinthians 1-11"}, {"day": 81, "chapters": 12, "reading": "1 Corinthians 12-16; 2 Corinthians 1-7"}, {"day": 82, "chapters": 11, "reading": "2 Corinthians 8-13; Galatians 1-5"}, {"day": 83, "chapters": 12, "reading": "Galatians 6; Ephesians 1-6; Philippians 1-4; Colossians 1"}, {"day": 84, "chapters": 11, "reading": "Colossians 2-4; 1 Thessalonians 1-5; 2 Thessalonians 1-3"}, {"day": 85, "chapters": 12, "reading": "1 Timothy 1-6; 2 Timothy 1-4; Titus 1-2"}, {"day": 86, "chapters": 11, "reading": "Titus 3; Philemon 1; Hebrews 1-9"}, {"day": 87, "chapters": 12, "reading": "Hebrews 10-13; James 1-5; 1 Peter 1-3"}, {"day": 88, "chapters": 11, "reading": "1 Peter 4-5; 2 Peter 1-3; 1 John 1-5; 2 John 1"}, {"day": 89, "chapters": 12, "reading": "3 John 1; Jude 1; Revelation 1-10"}, {"day": 90, "chapters": 12, "reading": "Revelation 11-22"}], "deepWeeks": [{"week": 1, "start": "2027-03-28", "end": "2027-04-03", "theme": "Word Studies", "focus": "Trace key words through Scripture: grace, faith, covenant, redemption, righteousness, holiness, love, atonement, glory.", "resource": "All the Divine Names and Titles in the Bible – Herbert Lockyer"}, {"week": 2, "start": "2027-04-04", "end": "2027-04-10", "theme": "Word Studies", "focus": "Trace key words through Scripture: grace, faith, covenant, redemption, righteousness, holiness, love, atonement, glory.", "resource": "All the Divine Names and Titles in the Bible – Herbert Lockyer"}, {"week": 3, "start": "2027-04-11", "end": "2027-04-17", "theme": "Topics & Doctrines", "focus": "Core doctrines: God, Christ, Holy Spirit, salvation, the church, last things.", "resource": "All the Doctrines of the Bible / All About God in Christ / All About the Holy Spirit – Lockyer"}, {"week": 4, "start": "2027-04-18", "end": "2027-04-24", "theme": "Topics & Doctrines", "focus": "Core doctrines: God, Christ, Holy Spirit, salvation, the church, last things.", "resource": "All the Doctrines of the Bible / All About God in Christ / All About the Holy Spirit – Lockyer"}, {"week": 5, "start": "2027-04-25", "end": "2027-05-01", "theme": "People of the Bible", "focus": "Character studies of key men, women, children and apostles – their faith, failures and legacy.", "resource": "All the Men of the Bible / All the Women of the Bible / All the Apostles of the Bible / All the Children of the Bible – Lockyer"}, {"week": 6, "start": "2027-05-02", "end": "2027-05-08", "theme": "People of the Bible", "focus": "Character studies of key men, women, children and apostles – their faith, failures and legacy.", "resource": "All the Men of the Bible / All the Women of the Bible / All the Apostles of the Bible / All the Children of the Bible – Lockyer"}, {"week": 7, "start": "2027-05-09", "end": "2027-05-15", "theme": "People of the Bible", "focus": "Character studies of key men, women, children and apostles – their faith, failures and legacy.", "resource": "All the Men of the Bible / All the Women of the Bible / All the Apostles of the Bible / All the Children of the Bible – Lockyer"}, {"week": 8, "start": "2027-05-16", "end": "2027-05-22", "theme": "Places of the Bible", "focus": "Geography and setting: Eden, Egypt, Sinai, Canaan, Jerusalem, Babylon, the journeys of Paul.", "resource": "A Bible atlas / dictionary, paired with All the Kings and Queens of the Bible and All the Trades and Occupations of the Bible – Lockyer"}, {"week": 9, "start": "2027-05-23", "end": "2027-05-29", "theme": "Places of the Bible", "focus": "Geography and setting: Eden, Egypt, Sinai, Canaan, Jerusalem, Babylon, the journeys of Paul.", "resource": "A Bible atlas / dictionary, paired with All the Kings and Queens of the Bible and All the Trades and Occupations of the Bible – Lockyer"}, {"week": 10, "start": "2027-05-30", "end": "2027-06-05", "theme": "Prophecy", "focus": "Old Testament prophecies fulfilled in Christ; the prophetic books; end-times teaching.", "resource": "All the Messianic Prophecies of the Bible – Herbert Lockyer"}, {"week": 11, "start": "2027-06-06", "end": "2027-06-12", "theme": "Prophecy", "focus": "Old Testament prophecies fulfilled in Christ; the prophetic books; end-times teaching.", "resource": "All the Messianic Prophecies of the Bible – Herbert Lockyer"}, {"week": 12, "start": "2027-06-13", "end": "2027-06-19", "theme": "Teachings of Jesus", "focus": "Synthesis: what Jesus taught, did, promised and prayed – tying the year together.", "resource": "All the Parables / All the Miracles / All the Promises / All the Prayers of the Bible / All the Teachings of Jesus – Lockyer"}, {"week": 13, "start": "2027-06-20", "end": "2027-06-26", "theme": "Teachings of Jesus", "focus": "Synthesis: what Jesus taught, did, promised and prayed – tying the year together.", "resource": "All the Parables / All the Miracles / All the Promises / All the Prayers of the Bible / All the Teachings of Jesus – Lockyer"}], "trackRanges": [{"label": "Read-through 1 of 3", "start": "2026-07-01", "end": "2026-09-28"}, {"label": "Read-through 2 of 3", "start": "2026-09-29", "end": "2026-12-27"}, {"label": "Read-through 3 of 3", "start": "2026-12-28", "end": "2027-03-27"}], "deepStart": "2027-03-28", "deepEnd": "2027-06-26"};
+
+/* ---------------- date helpers ---------------- */
+function isoDate(d){
+  const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function parseIso(s){
+  const [y,m,d]=s.split('-').map(Number);
+  return new Date(y, m-1, d);
+}
+function addDays(d, n){
+  const nd=new Date(d);
+  nd.setDate(nd.getDate()+n);
+  return nd;
+}
+function diffDays(a,b){
+  const MS=1000*60*60*24;
+  return Math.round((parseIso(b)-parseIso(a))/MS);
+}
+function fmtLong(d){
+  return d.toLocaleDateString('en-US',{month:'long', day:'numeric', year:'numeric'});
+}
+function fmtShort(d){
+  return d.toLocaleDateString('en-US',{month:'short', day:'numeric'});
+}
+
+/* ---------------- plan lookup ---------------- */
+function getDayInfo(dateObj){
+  const ds = isoDate(dateObj);
+  for (const t of PLAN.trackRanges){
+    if (ds >= t.start && ds <= t.end){
+      const idx = diffDays(t.start, ds); // 0-based
+      const row = PLAN.plan90[idx];
+      return { type:'reading', track:t.label, dayNum: row.day, total: PLAN.plan90.length,
+                reading: row.reading, chapters: row.chapters, dateStr: ds };
+    }
+  }
+  if (ds >= PLAN.deepStart && ds <= PLAN.deepEnd){
+    const idx = diffDays(PLAN.deepStart, ds);
+    const weekIdx = Math.min(Math.floor(idx/7), PLAN.deepWeeks.length-1);
+    return { type:'deep', week: PLAN.deepWeeks[weekIdx], dateStr: ds };
+  }
+  if (ds < PLAN.trackRanges[0].start){
+    return { type:'notstarted', startsOn: PLAN.trackRanges[0].start, dateStr: ds };
+  }
+  return { type:'complete', dateStr: ds };
+}
+
+/* ---------------- state ---------------- */
+let state = { completedDates:{}, reminderEnabled:false, reminderTime:'07:00', lastNotifiedDate:null };
+let viewDate = new Date(); // the day currently shown in the hero card
+const realToday = new Date();
+
+const STORAGE_KEY = 'lampstand-bible-tracker-v1';
+let storageAvailable = true;
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw){
+      const parsed = JSON.parse(raw);
+      state = Object.assign(state, parsed);
+    }
+  }catch(e){
+    storageAvailable = false;
+    console.error('Could not load saved progress \u2014 storage unavailable', e);
+  }
+  render();
+}
+function saveState(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }catch(e){
+    storageAvailable = false;
+    console.error('Could not save progress', e);
+  }
+}
+
+/* ---------------- streak calc ---------------- */
+function computeStreaks(){
+  // current streak: consecutive completed days ending at realToday (or yesterday if today not yet done)
+  let cursor = new Date(realToday);
+  let todayStr = isoDate(realToday);
+  if (!state.completedDates[todayStr]) cursor = addDays(cursor, -1);
+  let current = 0;
+  while (state.completedDates[isoDate(cursor)]){
+    current++;
+    cursor = addDays(cursor, -1);
+  }
+  // longest streak across all recorded dates
+  const dates = Object.keys(state.completedDates).filter(k=>state.completedDates[k]).sort();
+  let longest = 0, run = 0, prev = null;
+  for (const ds of dates){
+    if (prev && diffDays(prev, ds) === 1) run++; else run = 1;
+    longest = Math.max(longest, run);
+    prev = ds;
+  }
+  const total = dates.length;
+  return { current, longest, total };
+}
+
+/* ---------------- notifications ---------------- */
+function notifSupported(){
+  return typeof Notification !== 'undefined';
+}
+async function enableReminders(){
+  if (!notifSupported()){
+    state.reminderEnabled = false;
+    render();
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  state.reminderEnabled = (perm === 'granted');
+  await saveState();
+  render();
+}
+function fireReadingNotification(){
+  const info = getDayInfo(realToday);
+  let body = "Time to open the Word.";
+  if (info.type === 'reading') body = `${info.reading} (${info.chapters} chapters)`;
+  else if (info.type === 'deep') body = info.week.theme;
+  try{
+    new Notification('Lampstand \u2014 today\u2019s reading', { body });
+  }catch(e){ /* ignore */ }
+}
+function checkReminderTick(){
+  if (!state.reminderEnabled || !notifSupported() || Notification.permission !== 'granted') return;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  const nowStr = `${hh}:${mm}`;
+  const todayStr = isoDate(now);
+  if (nowStr === state.reminderTime && state.lastNotifiedDate !== todayStr && !state.completedDates[todayStr]){
+    fireReadingNotification();
+    state.lastNotifiedDate = todayStr;
+    saveState();
+  }
+}
+setInterval(checkReminderTick, 20000);
+
+/* ---------------- actions ---------------- */
+function toggleDate(ds){
+  state.completedDates[ds] = !state.completedDates[ds];
+  if (!state.completedDates[ds]) delete state.completedDates[ds];
+  saveState();
+  render();
+}
+function navDay(delta){
+  viewDate = addDays(viewDate, delta);
+  render();
+}
+function goToday(){
+  viewDate = new Date();
+  render();
+}
+
+/* ---------------- icons ---------------- */
+function lampSVG(lit){
+  const flame = lit ? '#E3B23C' : '#3A3D63';
+  const glow = lit ? '<circle cx="12" cy="8" r="7" fill="#E3B23C" opacity="0.18"/>' : '';
+  return `<svg width="16" height="20" viewBox="0 0 24 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+    ${glow}
+    <path d="M12 4C9 8 8 10.5 8 13a4 4 0 0 0 8 0c0-2.5-1-5-4-9Z" fill="${flame}"/>
+    <rect x="6" y="19" width="12" height="3" rx="1.5" fill="#2E3157"/>
+    <rect x="9" y="22" width="6" height="3" rx="1" fill="#2E3157"/>
+  </svg>`;
+}
+function checkSVG(){
+  return `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3 8.5L6.2 12L13 4" stroke="#8FB48A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function lampMarkSVG(){
+  return `<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="20" cy="20" r="19" stroke="#5B4A22" stroke-width="1"/>
+    <path d="M20 10c-4 5-6 8.5-6 12a6 6 0 0 0 12 0c0-3.5-2-7-6-12Z" fill="#E3B23C"/>
+    <rect x="12" y="27" width="16" height="3.4" rx="1.7" fill="#EDE6D3"/>
+    <rect x="16" y="31.5" width="8" height="3" rx="1.2" fill="#EDE6D3"/>
+  </svg>`;
+}
+
+/* ---------------- render ---------------- */
+function render(){
+  const app = document.getElementById('app');
+  const info = getDayInfo(viewDate);
+  const isViewingToday = isoDate(viewDate) === isoDate(realToday);
+  const streaks = computeStreaks();
+
+  // ---- lamp streak strip: last 14 days ending today ----
+  let lamps = '';
+  for (let i=13; i>=0; i--){
+    const d = addDays(realToday, -i);
+    const lit = !!state.completedDates[isoDate(d)];
+    lamps += `<span title="${fmtShort(d)}">${lampSVG(lit)}</span>`;
+  }
+
+  // ---- hero content ----
+  let heroEyebrow = '', heroDate = fmtLong(viewDate), heroReading = '', heroChapters = '', markBtnHtml = '';
+  const ds = info.dateStr;
+  const isDone = !!state.completedDates[ds];
+
+  if (info.type === 'reading'){
+    heroEyebrow = `${info.track} · Day ${info.dayNum} of ${info.total}`;
+    heroReading = info.reading;
+    heroChapters = `${info.chapters} chapter${info.chapters>1?'s':''}`;
+  } else if (info.type === 'deep'){
+    heroEyebrow = `Deep Study · Week ${info.week.week} of 13`;
+    heroReading = info.week.theme;
+    heroChapters = info.week.focus;
+  } else if (info.type === 'notstarted'){
+    heroEyebrow = 'Plan not started yet';
+    heroReading = `Begins ${fmtLong(parseIso(info.startsOn))}`;
+    heroChapters = '';
+  } else {
+    heroEyebrow = 'Plan complete';
+    heroReading = 'You have finished the full year.';
+    heroChapters = 'Well done — consider starting again, or turning to Psalms.';
+  }
+
+  const canMark = (info.type === 'reading' || info.type === 'deep');
+  markBtnHtml = canMark
+    ? `<button class="mark-btn ${isDone?'done':''}" onclick="toggleDate('${ds}')">
+         ${isDone ? checkSVG()+' Read — marked done' : 'Mark as read'}
+       </button>`
+    : '';
+
+  // ---- progress per track ----
+  let tracksHtml = '';
+  PLAN.trackRanges.forEach((t, i) => {
+    let done = 0;
+    let d = parseIso(t.start);
+    const end = parseIso(t.end);
+    while (d <= end){
+      if (state.completedDates[isoDate(d)]) done++;
+      d = addDays(d, 1);
+    }
+    const total = PLAN.plan90.length;
+    const pct = Math.round((done/total)*100);
+    tracksHtml += `
+      <div class="track-progress">
+        <div class="track-progress-head"><span>${t.label}</span><span class="pct">${done}/${total} · ${pct}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      </div>`;
+  });
+
+  // ---- upcoming 7 days list (from viewDate's today, or realToday) ----
+  let daysHtml = '';
+  for (let i=0; i<7; i++){
+    const d = addDays(realToday, i);
+    const dInfo = getDayInfo(d);
+    const dds = isoDate(d);
+    const dDone = !!state.completedDates[dds];
+    let label = '';
+    if (dInfo.type === 'reading') label = `${dInfo.reading} · ${dInfo.chapters}ch`;
+    else if (dInfo.type === 'deep') label = dInfo.week.theme;
+    else if (dInfo.type === 'notstarted') label = 'Plan has not begun';
+    else label = 'Plan complete';
+    daysHtml += `
+      <div class="day-row ${dds===isoDate(realToday)?'is-today':''}">
+        <button class="day-check ${dDone?'checked':''}" onclick="toggleDate('${dds}')">${dDone?checkSVG():''}</button>
+        <div class="day-info">
+          <div class="day-date">${fmtShort(d)}${dds===isoDate(realToday)?' • today':''}</div>
+          <div class="day-reading">${label}</div>
+        </div>
+      </div>`;
+  }
+
+  // ---- reminder status note ----
+  let reminderNote = '';
+  if (!notifSupported()){
+    reminderNote = `<div class="status-note warn">Browser notifications aren\u2019t available in this environment. You can still track readings here \u2014 just check in daily.</div>`;
+  } else if (state.reminderEnabled && Notification.permission === 'granted'){
+    reminderNote = `<div class="status-note ok">Reminders on \u2014 you\u2019ll get a nudge at ${state.reminderTime} if today isn\u2019t marked read yet. This only fires while this tab is open, so keep it around (or pin it) and consider a backup phone alarm.</div>`;
+  } else if (Notification.permission === 'denied'){
+    reminderNote = `<div class="status-note warn">Notifications are blocked for this page. Allow them in your browser\u2019s site settings, then flip the switch again.</div>`;
+  } else {
+    reminderNote = `<div class="status-note">Turn this on to get a daily nudge at your chosen time \u2014 works while this tab stays open.</div>`;
+  }
+
+  app.innerHTML = `
+    <div class="app-header">
+      <div class="lamp-mark">${lampMarkSVG()}</div>
+      <div>
+        <div class="app-title">Lampstand</div>
+        <div class="app-sub">Daily Reading Tracker</div>
+      </div>
+    </div>
+
+    <div class="card hero">
+      <div class="hero-nav">
+        <button class="nav-btn" onclick="navDay(-1)">&#8249;</button>
+        ${isViewingToday ? '<span class="today-pill">today</span>' : `<button class="ghost-btn" onclick="goToday()">Back to today</button>`}
+        <button class="nav-btn" onclick="navDay(1)">&#8250;</button>
+      </div>
+      <div class="eyebrow">${heroEyebrow}</div>
+      <div class="hero-date">${heroDate}</div>
+      <div class="hero-reading">${heroReading}</div>
+      <div class="hero-chapters">${heroChapters}</div>
+      <div class="mark-row">${markBtnHtml}</div>
+
+      <div class="streak-strip">
+        <div class="streak-lamps">${lamps}</div>
+        <div class="streak-figures">
+          <div class="streak-figure"><div class="num">${streaks.current}</div><div class="lbl">streak</div></div>
+          <div class="streak-figure"><div class="num">${streaks.longest}</div><div class="lbl">best</div></div>
+          <div class="streak-figure"><div class="num">${streaks.total}</div><div class="lbl">total</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Reminders</div>
+      <div class="reminder-row">
+        <div>
+          <div class="field-label">Daily reminder</div>
+          <div class="field-desc">A gentle nudge if you haven\u2019t read yet today</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" ${state.reminderEnabled?'checked':''} onchange="onReminderToggle(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="time-row">
+        <input type="time" value="${state.reminderTime}" onchange="onTimeChange(this.value)">
+        <button class="ghost-btn" onclick="sendTestNotification()">Send test reminder</button>
+      </div>
+      ${reminderNote}
+    </div>
+
+    <div class="card">
+      <div class="section-title">Progress <small>3 read-throughs</small></div>
+      ${tracksHtml}
+    </div>
+
+    <div class="card">
+      <div class="section-title">This week</div>
+      <div class="day-list">${daysHtml}</div>
+    </div>
+
+    ${info.type === 'deep' ? `
+    <div class="card">
+      <div class="section-title">Deep Study <small>week ${info.week.week} of 13</small></div>
+      <div class="deep-theme">${info.week.theme}</div>
+      <div class="deep-range">${fmtLong(parseIso(info.week.start))} – ${fmtLong(parseIso(info.week.end))}</div>
+      <div class="deep-focus">${info.week.focus}</div>
+      <div class="deep-resource"><b>Companion resource:</b> ${info.week.resource}</div>
+    </div>` : ''}
+
+    <div class="footer-note">Excluding Psalms &middot; three read-throughs, then a season of deep study<br>${storageAvailable ? 'Your progress is saved automatically on this device.' : '<span style="color:var(--seal)">Your browser is blocking local storage, so progress won\\u2019t be saved between visits.</span>'}</div>
+  `;
+}
+
+async function onReminderToggle(checked){
+  if (checked){
+    await enableReminders();
+  } else {
+    state.reminderEnabled = false;
+    await saveState();
+    render();
+  }
+}
+async function onTimeChange(val){
+  state.reminderTime = val;
+  state.lastNotifiedDate = null;
+  await saveState();
+  render();
+}
+async function sendTestNotification(){
+  if (!notifSupported()){
+    alert('Browser notifications are not available in this environment.');
+    return;
+  }
+  if (Notification.permission !== 'granted'){
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted'){ alert('Notification permission was not granted.'); return; }
+  }
+  fireReadingNotification();
+}
+
+loadState();
+</script>
+</body>
+</html>
